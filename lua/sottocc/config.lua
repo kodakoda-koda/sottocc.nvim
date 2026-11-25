@@ -14,10 +14,6 @@ M.defaults = {
   -- Tool results longer than this are truncated with an ellipsis line. The
   -- result is folded shut anyway, so a generous cap costs no screen space.
   max_tool_result_lines = 200,
-  -- File explorers to refresh after Claude changes files; only those already
-  -- loaded are touched. false refreshes none, but changed buffers are still
-  -- reloaded and User SottoccFilesChanged still fires.
-  refresh = { "oil", "neo-tree", "nvim-tree", "mini.files" },
   -- "auto" uses vim.ui.select when a plugin has replaced it, and sottocc's
   -- own float otherwise. "vim.ui" and "builtin" force one or the other.
   picker = "auto",
