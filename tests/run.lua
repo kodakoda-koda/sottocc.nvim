@@ -318,5 +318,17 @@ local far = "/work/" .. ("x"):rep(200) .. ".lua"
 tool_line("u4", "Read", { file_path = far })
 eq("gf on a header cut short", { path = far }, target_on("⏺ Read("))
 
+-- A NUL in a buffer line turns it into a Blob for Vimscript callers.
+Render.reset()
+Render.tool_start("u5", "Read")
+Render.tool_result("u5", "KL \0 p \1\nnext \0")
+Render.agent_text("prose \0 `code`")
+Render.user_message("ask \0")
+local nul = false
+for _, l in ipairs(vim.api.nvim_buf_get_lines(Window.output_buf, 0, -1, false)) do
+  if l:find("%z") then nul = true end
+end
+eq("no NUL reaches the buffer", false, nul)
+
 io.stdout:write(failures == 0 and "all passed\n" or ("%d failed\n"):format(failures))
 os.exit(failures == 0 and 0 or 1)
