@@ -111,9 +111,10 @@ inside that fold, so `zo` still shows everything the subagent did.
 
 ## Files
 
-After an edit or a Bash command, changed buffers are reloaded and any loaded
-file explorer is refreshed: oil, neo-tree, nvim-tree and mini.files. Then
-`User SottoccFilesChanged` fires, for anything else that wants to know.
+After an edit or a Bash command, changed buffers are reloaded and
+`User SottoccFilesChanged` fires, for anything else that wants to know. File
+explorers are not refreshed by sottocc; let them watch the filesystem (oil's
+`watch_for_changes = true`, for one) or listen for that event.
 
 `gf` in the output buffer opens the file a tool line names, beside the column:
 a `Read` at the line it read from, an `Edit` at the text it wrote. A result
@@ -196,7 +197,6 @@ opts = {
   width_ratio = 0.4,
   prompt_height = 10,
   max_tool_result_lines = 200,
-  refresh = { "oil", "neo-tree", "nvim-tree", "mini.files" },  -- or false
   picker = "auto",              -- "auto", "vim.ui" or "builtin"
   statusline = "claude",        -- "claude" or function(data) return chunks end
   slash = {},                   -- { name = function(core, args) end } adds, { clear = false } passes through

@@ -33,12 +33,22 @@ function M.reset()
   end)
 end
 
+---Swap NUL bytes for a visible stand-in. Text pulled out of a PDF can carry
+---them, and a buffer line holding one reaches Vimscript as a Blob, which
+---breaks plugins that read the line (flash.nvim's labeler, for one).
+---@param s string
+---@return string
+local function denul(s)
+  return (s:gsub("%z", "␀"))
+end
+
 ---Append lines at the end of the output buffer.
 ---@param lines string[]
 ---@param hl string? line highlight applied to every appended line
 ---@param spans table[]? per-line extras: { row, line_hl } or { row, col, end_col, hl }
 ---@return integer start_row 0-indexed row of the first appended line
 local function append(lines, hl, spans)
+  lines = vim.tbl_map(denul, lines)
   local start_row
   Window.with_output(function(buf)
     local count = vim.api.nvim_buf_line_count(buf)
@@ -91,7 +101,8 @@ local function one_line(v)
   -- the indent and the two spaces after ⎿ are what the fold rule reads.
   local first = vim.split(v, "\n", { plain = true })[1] or ""
   first = first:gsub("\t", " "):gsub("%s+$", "")
-  if #first > 120 then first = first:sub(1, 117) .. "…" end
+  -- By character, not byte: a byte cut can land inside a multi-byte one.
+  if vim.fn.strchars(first) > 120 then first = vim.fn.strcharpart(first, 0, 117) .. "…" end
   return first
 end
 
@@ -100,7 +111,7 @@ end
 ---@param text string
 ---@param hl string?
 local function replace_line(key, text, hl)
-  text = one_line(text)
+  text = denul(one_line(text))
   local row = row_of(key)
   if not row then return end
   Window.with_output(function(buf)
@@ -249,6 +260,8 @@ end
 ---markdown parser would happily mangle.
 ---@param text string
 function M.agent_text(text)
+  -- Before the spans are measured, so their byte columns stay true.
+  text = denul(text)
   local lines, spans, in_fence = { "" }, {}, false
 
   for i, l in ipairs(expand_tables(vim.split(text, "\n", { plain = true }))) do
@@ -281,7 +294,7 @@ end
 ---@param input table
 ---@return string?
 local function describe(input)
-  local path = input.file_path or input.path
+  local path = input.file_path or input.notebook_path or input.path
   if type(path) == "string" and path ~= "" then return vim.fn.fnamemodify(path, ":.") end
   local v = input.command or input.pattern or input.query or input.description
   return v and tostring(v) or nil
@@ -302,14 +315,21 @@ local function target(input)
   }
 end
 
+---The id of the tool call whose line is at `row`.
+---@param row integer 0-indexed
+---@return string?
+function M.tool_at(row)
+  for key in pairs(M.blocks) do
+    local id = key:match("^tool:(.+)$")
+    if id and row_of(key) == row then return id end
+  end
+end
+
 ---The target of the tool call whose line is at `row`.
 ---@param row integer 0-indexed
 ---@return { path: string, line: integer?, find: string? }?
 function M.target_at(row)
-  for id, t in pairs(M.targets) do
-    if row_of("tool:" .. id) == row then return t end
-  end
-  return nil
+  return M.targets[M.tool_at(row) or ""]
 end
 
 ---A tool call whose arguments are not known yet.
@@ -345,7 +365,7 @@ end
 function M.tool_result(id, content, is_error)
   local row = row_of("tool:" .. id)
   local max = Config.options.max_tool_result_lines
-  local raw = vim.split(content or "", "\n", { plain = true })
+  local raw = vim.split(denul(content or ""), "\n", { plain = true })
   local lines = {}
   for i = 1, math.min(#raw, max) do
     table.insert(lines, (i == 1 and GLYPH.result or "     ") .. raw[i])
@@ -381,6 +401,7 @@ local function insert_after(key, lines)
   if #lines == 0 then return end
   local row = row_of(key)
   if not row then return end
+  lines = vim.tbl_map(denul, lines)
   Window.with_output(function(buf)
     vim.api.nvim_buf_set_lines(buf, row + 1, row + 1, false, lines)
     for i = 0, #lines - 1 do
